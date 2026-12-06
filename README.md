@@ -24,6 +24,12 @@ The `image` capability (`llama-serve.service.json`): a catalog (`iris-turbo`, al
 OpenAI-style `/v1/images/generations` with `aspect_ratio` and `seed`. ai-serve starts it on demand and asks its GPU
 manager before loading; `sd-server` is stopped again after five idle minutes.
 
+## Status
+
+- **Linux (NVIDIA):** a clean setup with the Vulkan build.
+- **Mac (Apple Silicon, M5 Pro 24 GB):** 1024×1024 in ~24 s (first ~50 s), ~6.4 GB.
+- **Not tried:** CPU-only machines, AMD.
+
 ## Tests
 
 `./setup.sh && .venv/bin/python -m pytest -q` -- no GPU or model needed.
