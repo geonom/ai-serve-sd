@@ -24,6 +24,14 @@ The `image` capability (`llama-serve.service.json`): a catalog (`iris-turbo`, al
 OpenAI-style `/v1/images/generations` with `aspect_ratio` and `seed`. ai-serve starts it on demand and asks its GPU
 manager before loading; `sd-server` is stopped again after five idle minutes.
 
+## Example
+
+Made on 2026-12-06 through ai-serve's gateway on a Linux machine with an RTX 3090. Kernweiß, a vegan cheesecake bakery, is made up (it is the company in the tasks of ai-serve's benchmark). Times are from request to answer, loading the model included where it wasn't loaded yet.
+
+*A lemon and poppy seed cheesecake on a cake stand, watercolour illustration* (seed 5, 13.2 s)
+
+![A lemon and poppy seed cheesecake as a watercolour](docs/examples/iris.webp)
+
 ## Status
 
 - **Linux (NVIDIA):** a clean setup with the Vulkan build.
