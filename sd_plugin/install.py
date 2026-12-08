@@ -15,6 +15,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -45,7 +46,7 @@ def _download(url: str, dest: Path, sha256: str, label: str, progress=None) -> N
     req = urllib.request.Request(url, headers={"User-Agent": "sd-serve-setup"})
     with urllib.request.urlopen(req, timeout=60) as r, tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as f:
         total = int(r.headers.get("Content-Length") or 0)
-        done, shown, tty = 0, -1, sys.stdout.isatty()
+        done, last, tty = 0, time.monotonic(), sys.stdout.isatty()
         while chunk := r.read(1 << 20):
             f.write(chunk)
             h.update(chunk)
@@ -53,8 +54,10 @@ def _download(url: str, dest: Path, sha256: str, label: str, progress=None) -> N
             if progress:
                 progress(len(chunk))
             pct = done * 100 // total if total else 0
-            if total and (tty or pct // 10 > shown):   # a terminal: live; a log: every 10 %
-                shown = pct // 10
+            # a terminal: live; a log: a line every 3 s and the last one (a line per 10 % stood for minutes)
+            now = time.monotonic()
+            if total and (tty or now - last >= 3 or done >= total):
+                last = now
                 print(f"\r  {label}: {done >> 20} / {total >> 20} MB ({pct} %)", end="" if tty else "\n", flush=True)
         tmp = Path(f.name)
     print()
