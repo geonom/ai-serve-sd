@@ -2,12 +2,12 @@
 
 An image plugin for [ai-serve](https://github.com/geonom/ai-serve): pictures from descriptions with
 **Iris-3B Turbo** (Apache-2.0, pixel-space, 4 steps, no CFG) through
-[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)'s `sd-server`. Small and quick to set up;
-English lettering in images comes out clean, German does not.
+[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)'s `sd-server`. Small and quick to set up.
+In our tries English lettering in images came out clean; German words lost letters and umlauts ("Liebe" → "Libe").
 
 ## Install
 
-In ai-serve: Compute & models → **Plugins** → *Images (Iris)* → Install, or
+In ai-serve: Apps & Services → **Plugins** → *Images (Iris)* → Install, or
 
 ```bash
 ./ai-serve plugin add https://github.com/geonom/ai-serve-sd
