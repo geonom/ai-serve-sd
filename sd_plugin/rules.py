@@ -17,6 +17,13 @@ ALIASES = ("iris", "iris-3b-turbo")
 # Turbo was distilled at about one megapixel in these 7 aspect buckets (model card)
 SIZES = ("1024x1024", "752x1344", "1344x752", "896x1344", "1344x896", "896x1200", "1200x896")
 ASPECT_SIZES = {"1:1": "1024x1024", "4:3": "1200x896", "3:4": "896x1200", "16:9": "1344x752", "9:16": "752x1344"}
+# without a graphics card (owner 2026-12-12): each bucket a quarter smaller, rounded to 32 -- on a 6-core Ryzen 5 5600X
+# ~2.7-3.2 min per image instead of ~5. Smaller breaks: 512x512 came out in blocks (on the GPU too), landscape with a
+# short side below 576 got patterned skies.
+CPU_SIZES = {"1024x1024": "768x768", "752x1344": "576x1024", "1344x752": "1024x576", "896x1344": "672x1024",
+             "1344x896": "1024x672", "896x1200": "672x896", "1200x896": "896x672"}
+TIMEOUT_S = 300
+CPU_TIMEOUT_PER_IMAGE_S = 300
 MAX_PROMPT_CHARS = 1200   # sd-server caps captions at 300 tokens
 MAX_N = 4
 
@@ -49,6 +56,16 @@ def build_request(prompt: Any, size: Optional[str], n: Any, seed: Any) -> Dict[s
     extra = json.dumps({"seed": seed})
     return {"prompt": f"{prompt} <sd_cpp_extra_args>{extra}</sd_cpp_extra_args>", "size": size, "n": n,
             "output_format": "png"}
+
+
+def cpu_size(size: str) -> str:
+    """The size Iris gets on the CPU for a trained one."""
+    return CPU_SIZES[size]
+
+
+def timeout_s(cpu: bool, n: int) -> int:
+    """How long one request to sd-server may take: on the CPU each image takes minutes."""
+    return max(TIMEOUT_S, CPU_TIMEOUT_PER_IMAGE_S * n) if cpu else TIMEOUT_S
 
 
 def from_openai(body: Any) -> Dict[str, Any]:

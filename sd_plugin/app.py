@@ -69,6 +69,26 @@ def _device_for(gpu: int) -> str:
     return rules.pick_device(out, _gpu_name(gpu))
 
 
+_GPU = None
+
+
+def has_gpu() -> bool:
+    """A GPU sd-server can use: a Mac's Metal, an NVIDIA card, or another device the prebuilt sd-server lists. Without
+    one, Iris runs on the CPU, smaller, without asking ai-serve's GPU manager (it would only say "no room")."""
+    global _GPU
+    if _GPU is None:
+        import platform
+        if platform.system() == "Darwin" and platform.machine() == "arm64":
+            _GPU = True
+        elif _gpu_name(0):
+            _GPU = True
+        elif (HERE / "bin" / "sd-server").exists():
+            _GPU = _device_for(0) != "CPU"
+        else:
+            _GPU = False
+    return _GPU
+
+
 class _Restart(Exception):
     """sd-server ran out of memory or died mid-image: start it again where the GPU manager has room."""
 
@@ -125,12 +145,17 @@ class Server:
         async with httpx.AsyncClient(timeout=120.0) as c:
             return await c.request(method, f"{GATEWAY}{path}", **kw)
 
-    async def _start(self, gpu: int) -> None:
+    async def _start(self, gpu: Optional[int]) -> None:
+        """On ai-serve's GPU `gpu`, or on the CPU (None)."""
         LOG.parent.mkdir(exist_ok=True)
         log = open(LOG, "w", encoding="utf-8")
-        env = dict(os.environ, PORT=str(SD_PORT), SD_GPU_ID=str(gpu), SD_MODELS_DIR=MODELS)
-        if not (HERE / "sdcpp" / "build" / "bin" / "sd-server").exists():   # the prebuilt one: device by GPU name
-            env["SD_DEVICE"] = await asyncio.to_thread(_device_for, gpu)
+        env = dict(os.environ, PORT=str(SD_PORT), SD_MODELS_DIR=MODELS)
+        if gpu is None:
+            env["SD_DEVICE"] = "CPU"
+        else:
+            env["SD_GPU_ID"] = str(gpu)
+            if not (HERE / "sdcpp" / "build" / "bin" / "sd-server").exists():   # the prebuilt one: device by GPU name
+                env["SD_DEVICE"] = await asyncio.to_thread(_device_for, gpu)
         try:
             self.proc = subprocess.Popen([str(HERE / "serve.sh")], cwd=HERE, env=env, stdout=log,
                                          stderr=subprocess.STDOUT, start_new_session=True)
@@ -187,9 +212,15 @@ class Server:
 
     async def _generate_once(self, body: Dict[str, Any]) -> Dict[str, Any]:
         reservation = None
+        cpu = not has_gpu()
+        if cpu:
+            body = {**body, "size": rules.cpu_size(body["size"])}
         try:
             running = self.alive()
-            if not running or not self.loaded:
+            if cpu:
+                if not running:
+                    await self._start(None)
+            elif not running or not self.loaded:
                 # where to run: the GPU manager picks (start / stay / move) and reserves before the load
                 r = await self._gateway("POST", "/api/coordination/gpu-preflight", json={
                     "purpose": "Iris-3B", "need_mb": NEED_MB, "current_gpu": self.gpu if running else None,
@@ -209,7 +240,7 @@ class Server:
                     await self._gateway("POST", f"/api/coordination/reservations/{reservation}/confirm",
                                         json={"pid": self.pid})
             try:
-                async with httpx.AsyncClient(timeout=TIMEOUT_S) as c:
+                async with httpx.AsyncClient(timeout=rules.timeout_s(cpu, body.get("n", 1))) as c:
                     r = await c.post(f"{SD}/v1/images/generations", json=body)
             except (httpx.RemoteProtocolError, httpx.ReadError, httpx.ConnectError) as e:
                 raise _Restart(f"sd-server went away ({type(e).__name__})")

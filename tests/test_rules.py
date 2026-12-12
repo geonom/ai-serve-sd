@@ -86,3 +86,22 @@ def test_release_asset_per_machine():
     assert rules.release_asset("Linux", "x86_64", True, ASSETS).endswith("x86_64-vulkan.zip")
     assert rules.release_asset("Linux", "x86_64", False, ASSETS).endswith("24.04-x86_64.zip")
     assert rules.release_asset("Linux", "aarch64", True, ASSETS) is None
+
+
+# --- without a graphics card (owner 2026-12-12: images on the CPU) ------------------------------------------------
+# Measured 2026-12-12 on a Ryzen 5 5600X (6 threads): 768x768 163 s, 1024x576 178 s, 576x1024 187 s, 896x672 190 s;
+# below ~640 on the short side Iris breaks into blocks (512x512 on the GPU too: the model, not the CPU), landscape
+# needs >= 576 (848x480 and 960x544 had patterned skies).
+
+def test_every_trained_size_has_a_cpu_size_a_quarter_smaller():
+    assert rules.cpu_size("1024x1024") == "768x768"
+    assert rules.cpu_size("1344x752") == "1024x576" and rules.cpu_size("752x1344") == "576x1024"
+    assert rules.cpu_size("1200x896") == "896x672" and rules.cpu_size("896x1200") == "672x896"
+    for size in rules.SIZES:
+        w, h = map(int, rules.cpu_size(size).split("x"))
+        assert min(w, h) >= 576 and w % 32 == 0 and h % 32 == 0
+
+
+def test_the_cpu_needs_more_time_per_image():
+    assert rules.timeout_s(cpu=False, n=4) == 300
+    assert rules.timeout_s(cpu=True, n=1) >= 300 and rules.timeout_s(cpu=True, n=4) >= 4 * 240

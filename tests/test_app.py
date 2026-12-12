@@ -57,6 +57,7 @@ def world(monkeypatch):
     monkeypatch.setattr(s, "_schedule_idle_stop", lambda: None)
     monkeypatch.setattr(plugin, "SERVER", s)
     monkeypatch.setattr(plugin, "installed", lambda: True)
+    monkeypatch.setattr(plugin, "has_gpu", lambda: w.get("gpu", True))
     w["client"] = TestClient(plugin.app)
     w["server"] = s
     return w
@@ -168,3 +169,15 @@ def test_install_reports_installed(monkeypatch):
     from sd_plugin import app as plugin
     monkeypatch.setattr(plugin, "installed", lambda: True)
     assert TestClient(plugin.app).get("/plugin/install").json()["items"][0]["state"] == "installed"
+
+
+def test_without_a_gpu_it_runs_on_the_cpu_smaller_and_asks_no_gpu_manager(world):
+    # owner 2026-12-12: before, a machine without a GPU got the manager's "no room" and never an image
+    world["gpu"] = False
+    r = _gen(world)
+    assert r.status_code == 200
+    paths = [c[2] for c in world["calls"]]
+    assert paths == ["/v1/images/generations"] and world["started_on"] == [None]
+    assert world["calls"][0][3]["size"] == "768x768"
+    _gen(world, aspect_ratio="16:9")
+    assert world["calls"][-1][3]["size"] == "1024x576"

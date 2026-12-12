@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 MODELS="${SD_MODELS_DIR:-./models}"
 if [ -x sdcpp/build/bin/sd-server ]; then          # this machine's own CUDA build
     BIN=sdcpp/build/bin/sd-server
-    export CUDA_VISIBLE_DEVICES="${SD_GPU_ID:-0}"
+    if [ "${SD_DEVICE:-}" = CPU ]; then export CUDA_VISIBLE_DEVICES=""; else export CUDA_VISIBLE_DEVICES="${SD_GPU_ID:-0}"; fi
     DEV="${SD_DEVICE:-CUDA0}"
 else                                               # the prebuilt release (sd_plugin/install.py)
     BIN=bin/sd-server
